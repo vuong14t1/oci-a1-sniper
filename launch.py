@@ -82,6 +82,9 @@ def mark_created():
 
 
 def main():
+    if os.environ.get("TEST_TELEGRAM") == "true":
+        tg("🔔 Oracle A1 Watcher: kết nối Telegram OK. Bot sẽ báo khi tạo được VPS "
+           "và tổng hợp lần thử thất bại mỗi giờ.")
     config = {
         "user": os.environ["OCI_USER"],
         "tenancy": os.environ["OCI_TENANCY"],

@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
+    inputs:
+      test_telegram:
+        description: "Send a test message to Telegram"
+        type: boolean
+        default: false
 
 permissions:
   actions: write
@@ -36,6 +41,7 @@ jobs:
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
           TG_CHAT: ${{ secrets.TG_CHAT }}
           GH_API_TOKEN: ${{ github.token }}
+          TEST_TELEGRAM: ${{ inputs.test_telegram }}
         run: python launch.py
       - name: Disable schedule once the instance exists
         if: steps.try.outputs.created == 'true'
