@@ -1,0 +1,4 @@
+*.pem
+.env
+setup_secrets*.sh
+__pycache__/
