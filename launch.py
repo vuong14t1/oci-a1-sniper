@@ -36,6 +36,44 @@ def tg(text):
         print("Telegram send failed:", e)
 
 
+def hourly_failure_summary(last_error):
+    """Send at most one 'still failing' message per clock hour (UTC).
+
+    Stateless: looks at this workflow's previous runs via the GitHub API. If the
+    previous run was in an earlier hour, this is the first run of a new hour, so
+    report how many attempts the previous hour had.
+    """
+    repo, run_id, gh_token = (os.environ.get(k) for k in
+                              ("GITHUB_REPOSITORY", "GITHUB_RUN_ID", "GH_API_TOKEN"))
+    if not (repo and run_id and gh_token):
+        return
+    from datetime import datetime, timedelta, timezone
+    req = urllib.request.Request(
+        f"https://api.github.com/repos/{repo}/actions/workflows/sniper.yml/runs?per_page=40",
+        headers={"Authorization": f"Bearer {gh_token}",
+                 "Accept": "application/vnd.github+json"})
+    try:
+        runs = json.loads(urllib.request.urlopen(req, timeout=20).read())["workflow_runs"]
+    except Exception as e:
+        print("GitHub API failed, skip summary:", e)
+        return
+
+    def ts(r):
+        return datetime.fromisoformat(r["created_at"].replace("Z", "+00:00"))
+
+    now = datetime.now(timezone.utc)
+    this_hour = now.replace(minute=0, second=0, microsecond=0)
+    others = [r for r in runs if str(r["id"]) != str(run_id)]
+    if others and ts(others[0]) >= this_hour:
+        return  # an earlier run already covered this hour
+    prev_hour = this_hour - timedelta(hours=1)
+    attempts = sum(1 for r in others if prev_hour <= ts(r) < this_hour)
+    vn = timezone(timedelta(hours=7))
+    tg(f"⏳ Oracle A1 ({prev_hour.astimezone(vn):%H:%M}–{this_hour.astimezone(vn):%H:%M} giờ VN): "
+       f"{attempts} lần thử tạo VPS 4 OCPU / 24 GB đều chưa được – {last_error}. "
+       f"Vẫn tiếp tục thử mỗi 5 phút.")
+
+
 def mark_created():
     out = os.environ.get("GITHUB_OUTPUT")
     if out:
@@ -92,9 +130,10 @@ def main():
         msg = (e.message or "").lower()
         if e.status in (500, 429) or "capacity" in msg or "too many" in msg:
             print(f"No capacity yet ({e.status} {e.code}): {e.message}")
+            hourly_failure_summary(e.message or e.code)
             return 0
         print(f"Launch failed: {e.status} {e.code} {e.message}")
-        tg(f"⚠️ Oracle A1: lỗi bất thường khi tạo VPS: {e.status} {e.code} {e.message}")
+        hourly_failure_summary(f"⚠️ lỗi bất thường {e.status} {e.code}: {e.message}")
         return 1
 
     mark_created()

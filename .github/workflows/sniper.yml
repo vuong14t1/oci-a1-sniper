@@ -35,6 +35,7 @@ jobs:
           SSH_PUBKEY: ${{ secrets.SSH_PUBKEY }}
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
           TG_CHAT: ${{ secrets.TG_CHAT }}
+          GH_API_TOKEN: ${{ github.token }}
         run: python launch.py
       - name: Disable schedule once the instance exists
         if: steps.try.outputs.created == 'true'
