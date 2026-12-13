@@ -29,7 +29,7 @@ jobs:
           python-version: "3.12"
       - run: pip install -q oci
       - id: try
-        name: Try to launch A1 instance (loop ~5h50m, every 3 min)
+        name: Try to launch A1 instance (loop ~5h50m, every 5 min)
         env:
           OCI_USER: ${{ secrets.OCI_USER }}
           OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
@@ -42,7 +42,7 @@ jobs:
           TG_CHAT: ${{ secrets.TG_CHAT }}
           TEST_TELEGRAM: ${{ inputs.test_telegram }}
           LOOP_MINUTES: "340"
-          INTERVAL_SEC: "180"
+          INTERVAL_SEC: "300"
         run: python -u launch.py
       - name: Disable workflow once the instance exists
         if: steps.try.outputs.created == 'true'
