@@ -2,7 +2,7 @@ name: oci-a1-sniper
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "17 * * * *"   # backup restart; the main loop re-dispatches itself
   workflow_dispatch:
     inputs:
       test_telegram:
@@ -21,7 +21,7 @@ concurrency:
 jobs:
   launch:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,7 +29,7 @@ jobs:
           python-version: "3.12"
       - run: pip install -q oci
       - id: try
-        name: Try to launch A1 instance
+        name: Try to launch A1 instance (loop ~5h50m, every 3 min)
         env:
           OCI_USER: ${{ secrets.OCI_USER }}
           OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
@@ -40,11 +40,17 @@ jobs:
           SSH_PUBKEY: ${{ secrets.SSH_PUBKEY }}
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
           TG_CHAT: ${{ secrets.TG_CHAT }}
-          GH_API_TOKEN: ${{ github.token }}
           TEST_TELEGRAM: ${{ inputs.test_telegram }}
-        run: python launch.py
-      - name: Disable schedule once the instance exists
+          LOOP_MINUTES: "340"
+          INTERVAL_SEC: "180"
+        run: python -u launch.py
+      - name: Disable workflow once the instance exists
         if: steps.try.outputs.created == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow disable sniper.yml --repo "${{ github.repository }}"
+      - name: Start the next loop
+        if: success() && steps.try.outputs.created != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run sniper.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}"
